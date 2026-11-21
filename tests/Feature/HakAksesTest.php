@@ -1,0 +1,274 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MutasiStok;
+use App\Models\Peringatan;
+use App\Models\Transaksi;
+use App\Services\StokService;
+use App\Services\TransaksiService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class HakAksesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->induk();
+
+        // Sedikit data di kedua cabang supaya pembatasan cabang bisa diuji.
+        $stok = app(StokService::class);
+        foreach (['SKP' => 'koordinator.sukapura', 'SKB' => 'koordinator.sukabirus'] as $kode => $email) {
+            foreach (['SBN' => 20, 'PRF-NGT' => 5] as $bahan => $jumlah) {
+                $stok->terima($this->cabang($kode)->id, $this->bahan($bahan)->id, $jumlah, $this->pengguna($email));
+            }
+        }
+    }
+
+    private function isiTransaksi(array $ubah = []): array
+    {
+        return array_merge([
+            'nama_pelanggan' => 'Bu Ani',
+            'cabang_id' => $this->cabang('SKP')->id,
+            'layanan_id' => $this->layanan('KLO')->id,
+            'parfum_id' => $this->bahan('PRF-NGT')->id,
+            'berat' => '10',
+            'metode_bayar' => 'cash',
+        ], $ubah);
+    }
+
+    public function test_tamu_diarahkan_ke_login(): void
+    {
+        foreach (['/', '/dasbor', '/transaksi/baru', '/persediaan', '/peringatan', '/pengaturan'] as $url) {
+            $this->get($url)->assertRedirect('/login');
+        }
+    }
+
+    public function test_login_mengarahkan_sesuai_peran(): void
+    {
+        $this->post('/login', ['email' => 'admin.sukapura@zyngga.test', 'password' => 'zyngga123'])
+            ->assertRedirect(route('transaksi.buat'));
+        $this->post('/logout');
+
+        $this->post('/login', ['email' => 'pemilik@zyngga.test', 'password' => 'zyngga123'])
+            ->assertRedirect(route('dasbor'));
+    }
+
+    public function test_kata_sandi_salah_ditolak(): void
+    {
+        $this->post('/login', ['email' => 'pemilik@zyngga.test', 'password' => 'salah'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_akun_nonaktif_tidak_bisa_masuk(): void
+    {
+        $this->pengguna('admin.sukapura')->update(['aktif' => false]);
+
+        $this->post('/login', ['email' => 'admin.sukapura@zyngga.test', 'password' => 'zyngga123'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public static function matriks(): array
+    {
+        //                       dasbor  input  rekap  stok  peringatan  pengaturan
+        return [
+            'pemilik' => ['pemilik', [200, 200, 200, 200, 200, 200]],
+            'koordinator' => ['koordinator.sukapura', [200, 403, 403, 200, 200, 403]],
+            'admin' => ['admin.sukapura', [403, 200, 403, 403, 403, 403]],
+            'keuangan' => ['keuangan', [200, 403, 200, 403, 403, 403]],
+        ];
+    }
+
+    #[DataProvider('matriks')]
+    public function test_halaman_sesuai_peran(string $email, array $harapan): void
+    {
+        $halaman = ['/dasbor', '/transaksi/baru', '/transaksi', '/persediaan', '/peringatan', '/pengaturan'];
+
+        $this->actingAs($this->pengguna($email));
+
+        foreach ($halaman as $i => $url) {
+            $this->get($url)->assertStatus($harapan[$i]);
+        }
+    }
+
+    public function test_menu_berbeda_tiap_peran(): void
+    {
+        $this->actingAs($this->pengguna('admin.sukapura'))->get('/transaksi/baru')
+            ->assertSee('Input transaksi')
+            ->assertDontSee('Pengaturan')
+            ->assertDontSee('Persediaan')
+            ->assertDontSee('Dasbor');
+
+        $this->actingAs($this->pengguna('keuangan'))->get('/dasbor')
+            ->assertSee('Rekap transaksi')
+            ->assertDontSee('Pengaturan')
+            ->assertDontSee('Peringatan aktif');
+
+        $this->actingAs($this->pengguna('pemilik'))->get('/dasbor')
+            ->assertSee('Pengaturan')
+            ->assertSee('Peringatan aktif');
+    }
+
+    public function test_admin_menyimpan_transaksi_lewat_form_dan_stok_terpotong(): void
+    {
+        $this->actingAs($this->pengguna('admin.sukapura'))
+            ->post('/transaksi', $this->isiTransaksi(['berat' => '3,5']))
+            ->assertRedirect();
+
+        $transaksi = Transaksi::sole();
+        $this->assertSame(3.5, $transaksi->berat);
+        $this->assertSame(19.9825, $this->stok('SKP', 'SBN'));
+
+        $this->get(route('transaksi.nota', $transaksi))
+            ->assertOk()
+            ->assertSee($transaksi->nomor_nota)
+            ->assertSee('Stok yang terpotong');
+    }
+
+    public function test_admin_tidak_bisa_mencatat_untuk_cabang_lain(): void
+    {
+        $this->actingAs($this->pengguna('admin.sukapura'))
+            ->post('/transaksi', $this->isiTransaksi(['cabang_id' => $this->cabang('SKB')->id]));
+
+        $this->assertSame($this->cabang('SKP')->id, Transaksi::sole()->cabang_id);
+        $this->assertSame(20.0, $this->stok('SKB', 'SBN'), 'Stok Sukabirus tidak tersentuh.');
+        $this->assertSame(19.95, $this->stok('SKP', 'SBN'));
+    }
+
+    public function test_admin_tidak_bisa_membuka_nota_cabang_lain(): void
+    {
+        $nota = app(TransaksiService::class)->simpan(
+            $this->isiTransaksi(['cabang_id' => $this->cabang('SKB')->id]), $this->pengguna('admin.sukabirus'),
+        );
+
+        $this->actingAs($this->pengguna('admin.sukapura'))->get(route('transaksi.nota', $nota))->assertForbidden();
+    }
+
+    public function test_form_menolak_isian_kosong(): void
+    {
+        $this->actingAs($this->pengguna('admin.sukapura'))
+            ->post('/transaksi', $this->isiTransaksi(['nama_pelanggan' => '', 'berat' => 'abc']))
+            ->assertSessionHasErrors(['nama_pelanggan']);
+
+        $this->assertSame(0, Transaksi::count());
+    }
+
+    public function test_koordinator_hanya_melihat_cabangnya(): void
+    {
+        Peringatan::create([
+            'tanggal' => now(), 'cabang_id' => $this->cabang('SKB')->id, 'bahan_id' => $this->bahan('SBN')->id,
+            'jenis' => 'stok_minimum', 'keterangan' => 'Rahasia Sukabirus',
+        ]);
+
+        $koordinator = $this->pengguna('koordinator.sukapura');
+
+        $this->actingAs($koordinator)->get('/persediaan')->assertSee('Sukapura')->assertDontSee('Sukabirus');
+        $this->actingAs($koordinator)->get('/persediaan?cabang='.$this->cabang('SKB')->id)->assertDontSee('Sukabirus');
+        $this->actingAs($koordinator)->get('/peringatan?status=semua')->assertDontSee('Rahasia Sukabirus');
+        $this->actingAs($koordinator)->get('/dasbor')->assertDontSee('Sukabirus hari ini');
+
+        $this->get(route('persediaan.mutasi', [$this->cabang('SKB'), $this->bahan('SBN')]))->assertForbidden();
+    }
+
+    public function test_koordinator_mencatat_stok_masuk_untuk_cabangnya(): void
+    {
+        $this->actingAs($this->pengguna('koordinator.sukapura'))
+            ->post('/persediaan/masuk', [
+                'cabang_id' => $this->cabang('SKB')->id, // dicoba ke cabang lain
+                'bahan_id' => $this->bahan('SBN')->id,
+                'jumlah' => '4',
+                'keterangan' => 'Kiriman pemilik',
+            ])->assertRedirect();
+
+        $this->assertSame(24.0, $this->stok('SKP', 'SBN'));
+        $this->assertSame(20.0, $this->stok('SKB', 'SBN'));
+
+        $mutasi = MutasiStok::orderByDesc('id')->first();
+        $this->assertSame('penerimaan', $mutasi->sumber);
+        $this->assertSame($this->pengguna('koordinator.sukapura')->id, $mutasi->user_id);
+        $this->assertStringStartsWith('TRM-SKP-', $mutasi->referensi_sumber);
+    }
+
+    public function test_koordinator_mencatat_stok_opname(): void
+    {
+        $this->actingAs($this->pengguna('koordinator.sukapura'))
+            ->post('/persediaan/opname', ['stok_fisik' => [$this->bahan('SBN')->id => '19,5', $this->bahan('PRF-NGT')->id => '']])
+            ->assertRedirect();
+
+        $this->assertSame(19.5, $this->stok('SKP', 'SBN'));
+        $this->assertSame(5.0, $this->stok('SKP', 'PRF-NGT'), 'Bahan yang dikosongkan tidak dihitung.');
+    }
+
+    public function test_riwayat_mutasi_menampilkan_referensi_dan_pencatat(): void
+    {
+        $nota = app(TransaksiService::class)->simpan($this->isiTransaksi(), $this->pengguna('admin.sukapura'));
+
+        $this->actingAs($this->pengguna('pemilik'))
+            ->get(route('persediaan.mutasi', [$this->cabang('SKP'), $this->bahan('SBN')]))
+            ->assertOk()
+            ->assertSee($nota->nomor_nota)
+            ->assertSee($this->pengguna('admin.sukapura')->nama)
+            ->assertSee($this->pengguna('koordinator.sukapura')->nama);
+    }
+
+    public function test_tindak_lanjut_peringatan(): void
+    {
+        $milik = Peringatan::create([
+            'tanggal' => now(), 'cabang_id' => $this->cabang('SKP')->id, 'bahan_id' => $this->bahan('SBN')->id,
+            'jenis' => 'stok_minimum', 'keterangan' => 'Stok tipis',
+        ]);
+        $lain = Peringatan::create([
+            'tanggal' => now(), 'cabang_id' => $this->cabang('SKB')->id, 'bahan_id' => $this->bahan('SBN')->id,
+            'jenis' => 'stok_minimum', 'keterangan' => 'Stok tipis',
+        ]);
+
+        $koordinator = $this->pengguna('koordinator.sukapura');
+
+        $this->actingAs($koordinator)
+            ->patch(route('peringatan.tindak-lanjut', $milik), ['catatan' => 'Sudah dipesan'])
+            ->assertRedirect();
+
+        $milik->refresh();
+        $this->assertSame('ditindaklanjuti', $milik->status_tindak_lanjut);
+        $this->assertSame($koordinator->id, $milik->ditindaklanjuti_oleh);
+        $this->assertSame('Sudah dipesan', $milik->catatan_tindak_lanjut);
+        $this->assertNotNull($milik->ditindaklanjuti_pada);
+
+        $this->patch(route('peringatan.tindak-lanjut', $lain))->assertForbidden();
+        $this->assertSame('baru', $lain->refresh()->status_tindak_lanjut);
+    }
+
+    public function test_keuangan_hanya_membaca(): void
+    {
+        $nota = app(TransaksiService::class)->simpan(
+            $this->isiTransaksi(['belum_bayar' => true]), $this->pengguna('admin.sukapura'),
+        );
+
+        $this->actingAs($this->pengguna('keuangan'));
+
+        $this->get('/transaksi')->assertOk()->assertSee($nota->nomor_nota)->assertDontSee('Tandai lunas');
+        $this->post('/transaksi', $this->isiTransaksi())->assertForbidden();
+        $this->patch(route('transaksi.lunas', $nota))->assertForbidden();
+        $this->post('/persediaan/masuk', ['bahan_id' => $this->bahan('SBN')->id, 'jumlah' => '1'])->assertForbidden();
+
+        $this->assertSame('belum', $nota->refresh()->status_bayar);
+    }
+
+    public function test_admin_menandai_lunas_nota_cabangnya(): void
+    {
+        $nota = app(TransaksiService::class)->simpan(
+            $this->isiTransaksi(['belum_bayar' => true]), $this->pengguna('admin.sukapura'),
+        );
+
+        $this->actingAs($this->pengguna('admin.sukabirus'))->patch(route('transaksi.lunas', $nota))->assertForbidden();
+        $this->actingAs($this->pengguna('admin.sukapura'))->patch(route('transaksi.lunas', $nota))->assertRedirect();
+
+        $this->assertSame('lunas', $nota->refresh()->status_bayar);
+    }
+}

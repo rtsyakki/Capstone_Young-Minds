@@ -1,0 +1,213 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/*
+ * Zyngga Laundry.
+ * Palet diambil dari logo: nila (cincin), jingga (kaos dan tulisan
+ * Zyngga), langit (air). Nila untuk tombol dan teks, jingga untuk
+ * penanda dan sorotan, langit untuk latar lembut.
+ * Warna cabang sama di kartu dan grafik: Sukapura biru, Sukabirus jingga.
+ */
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+    --color-latar: #f3f6fb;
+    --color-kertas: #ffffff;
+    --color-tinta: #1a2254;
+    --color-tinta-2: #56608a;
+    --color-tinta-3: #8891b3;
+    --color-garis: #dde3ef;
+    --color-garis-2: #ebeff6;
+
+    --color-nila: #293991;
+    --color-nila-tua: #1c2870;
+    --color-nila-muda: #e9ecf9;
+
+    --color-jingga: #f7941d;
+    --color-jingga-tua: #f16506;
+    --color-jingga-muda: #fff2e0;
+
+    --color-langit: #25aae2;
+    --color-langit-tua: #1580c2;
+    --color-langit-muda: #e4f5fc;
+
+    --color-skp: #2f6fd0;
+    --color-skb: #f16506;
+
+    --color-bahaya: #b83232;
+    --color-bahaya-muda: #fbeceb;
+    --color-awas: #8a5300;
+    --color-awas-muda: #fff3d1;
+    --color-baik: #17703a;
+    --color-baik-muda: #e2f3e7;
+}
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        @apply bg-latar text-tinta antialiased;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-langit-tua);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        * {
+            transition: none !important;
+            animation: none !important;
+        }
+    }
+}
+
+@layer components {
+    .judul-halaman {
+        @apply text-2xl font-bold tracking-tight text-tinta sm:text-[1.75rem];
+    }
+
+    .judul-bagian {
+        @apply text-base font-bold text-tinta;
+    }
+
+    .kartu {
+        @apply rounded-2xl border border-garis bg-kertas shadow-[0_1px_2px_rgb(26_34_84/0.04)];
+    }
+
+    .kartu-kepala {
+        @apply flex flex-wrap items-center justify-between gap-3 border-b border-garis-2 px-5 py-4;
+    }
+
+    .label {
+        @apply mb-1.5 block text-sm font-semibold text-tinta;
+    }
+
+    .isian {
+        @apply block h-12 w-full rounded-xl border border-garis bg-kertas px-3.5 text-base text-tinta placeholder:text-tinta-3;
+    }
+
+    .isian:focus {
+        @apply border-langit-tua outline-none ring-2 ring-langit/30;
+    }
+
+    .isian-kecil {
+        @apply h-10 rounded-lg px-3 text-sm;
+    }
+
+    textarea.isian {
+        @apply h-auto py-3;
+    }
+
+    .galat {
+        @apply mt-1.5 text-sm font-medium text-bahaya;
+    }
+
+    .tombol {
+        @apply inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-nila px-6 text-base font-semibold whitespace-nowrap text-white transition-colors hover:bg-nila-tua disabled:cursor-wait disabled:opacity-60;
+    }
+
+    .tombol-sekunder {
+        @apply inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-nila/30 bg-kertas px-6 text-base font-semibold whitespace-nowrap text-nila transition-colors hover:border-nila hover:bg-nila-muda;
+    }
+
+    .tombol-kecil {
+        @apply h-10 px-4 text-sm;
+    }
+
+    .tautan {
+        @apply cursor-pointer text-sm font-semibold text-langit-tua underline-offset-2 hover:underline;
+    }
+
+    /* Pilihan besar untuk jari: layanan, parfum, metode bayar. */
+    .pilihan {
+        @apply relative flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-garis bg-kertas px-3 py-2.5 text-center text-sm font-semibold text-tinta transition-colors hover:border-nila/40;
+    }
+
+    .pilihan:has(input:checked) {
+        @apply border-nila bg-nila text-white;
+    }
+
+    .pilihan:has(input:focus-visible) {
+        outline: 2px solid var(--color-langit-tua);
+        outline-offset: 2px;
+    }
+
+    .pilihan input {
+        @apply sr-only;
+    }
+
+    .lencana {
+        @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
+    }
+
+    .lencana-bahaya {
+        @apply bg-bahaya-muda text-bahaya;
+    }
+
+    .lencana-awas {
+        @apply bg-awas-muda text-awas;
+    }
+
+    .lencana-baik {
+        @apply bg-baik-muda text-baik;
+    }
+
+    .lencana-netral {
+        @apply bg-garis-2 text-tinta-2;
+    }
+
+    .lencana-nila {
+        @apply bg-nila-muda text-nila;
+    }
+
+    .tabel {
+        @apply w-full text-sm;
+    }
+
+    .tabel th {
+        @apply border-b border-garis bg-latar/60 px-4 py-3 text-left text-xs font-semibold text-tinta-2 whitespace-nowrap;
+    }
+
+    .tabel td {
+        @apply border-b border-garis-2 px-4 py-3 align-middle;
+    }
+
+    .tabel tr:last-child td {
+        @apply border-b-0;
+    }
+
+    .tabel tbody tr:hover td {
+        @apply bg-latar/50;
+    }
+
+    .tabel .angka {
+        @apply text-right tabular-nums whitespace-nowrap;
+    }
+
+    .tab {
+        @apply inline-flex h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-tinta-2 transition-colors hover:text-tinta;
+    }
+
+    .tab[aria-pressed='true'],
+    .tab[aria-current='page'] {
+        @apply bg-nila text-white;
+    }
+
+    .kelompok-tab {
+        @apply inline-flex flex-wrap gap-1 rounded-full border border-garis bg-kertas p-1;
+    }
+
+    /* Tepi bawah bergerigi seperti nota yang disobek. */
+    .nota {
+        @apply relative bg-kertas;
+        --gigi: 10px;
+        mask:
+            conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--gigi) 51% repeat-x,
+            linear-gradient(#000 0 0) top / 100% calc(100% - var(--gigi) / 2) no-repeat;
+    }
+}
