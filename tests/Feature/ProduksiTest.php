@@ -74,7 +74,7 @@ class ProduksiTest extends TestCase
 
     public function test_email_terdaftar_dijadikan_pemilik_aktif_dengan_sandi_baru(): void
     {
-        $lama = User::factory()->create(['email' => 'lama@zyngga.id', 'peran' => User::ADMIN, 'aktif' => false]);
+        $lama = User::factory()->create(['email' => 'lama@zyngga.id', 'peran' => User::KOORDINATOR, 'aktif' => false]);
 
         $this->artisan('zyngga:pemilik', ['--email' => 'lama@zyngga.id'])
             ->expectsConfirmation('lama@zyngga.id sudah terdaftar. Jadikan pemilik aktif dan ganti kata sandinya?', 'yes')

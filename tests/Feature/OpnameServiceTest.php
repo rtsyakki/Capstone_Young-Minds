@@ -138,7 +138,7 @@ class OpnameServiceTest extends TestCase
 
         app(StokService::class)->catat(
             $this->cabang('SKP')->id, $this->bahan('SBN')->id, MutasiStok::KELUAR, 4,
-            MutasiStok::SUMBER_TRANSAKSI, 'ZL-UJI-2', $this->pengguna('admin.sukapura')->id, now()->subDay(),
+            MutasiStok::SUMBER_TRANSAKSI, 'ZL-UJI-2', $this->pengguna('koordinator.sukapura')->id, now()->subDay(),
         );
 
         $kedua = $this->opname(25);

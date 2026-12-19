@@ -21,16 +21,18 @@ Route::middleware('auth')->group(function () {
     // Dasbor: pemilik dan keuangan (dua cabang), koordinator (cabangnya).
     Route::get('/dasbor', DasborController::class)->middleware('peran:pemilik,koordinator,keuangan')->name('dasbor');
 
-    // Mencatat transaksi: admin (cabangnya) dan pemilik.
-    Route::middleware('peran:pemilik,admin')->group(function () {
+    // Mencatat dan mengubah transaksi: koordinator (cabangnya) dan pemilik (dua cabang).
+    Route::middleware('peran:pemilik,koordinator')->group(function () {
         Route::get('/transaksi/baru', [TransaksiController::class, 'buat'])->name('transaksi.buat');
         Route::post('/transaksi', [TransaksiController::class, 'simpan'])->name('transaksi.simpan');
         Route::get('/transaksi/{transaksi}/nota', [TransaksiController::class, 'nota'])->name('transaksi.nota');
+        Route::get('/transaksi/{transaksi}/ubah', [TransaksiController::class, 'ubah'])->name('transaksi.ubah');
+        Route::put('/transaksi/{transaksi}', [TransaksiController::class, 'perbarui'])->name('transaksi.perbarui');
         Route::patch('/transaksi/{transaksi}/lunas', [TransaksiController::class, 'lunas'])->name('transaksi.lunas');
     });
 
-    // Rekap transaksi: baca saja.
-    Route::get('/transaksi', [TransaksiController::class, 'index'])->middleware('peran:pemilik,keuangan')->name('transaksi.index');
+    // Rekap transaksi: koordinator hanya cabangnya; keuangan baca saja.
+    Route::get('/transaksi', [TransaksiController::class, 'index'])->middleware('peran:pemilik,koordinator,keuangan')->name('transaksi.index');
 
     // Persediaan dan peringatan: pemilik dan koordinator.
     Route::middleware('peran:pemilik,koordinator')->group(function () {
@@ -45,8 +47,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('/peringatan/{peringatan}/tindak-lanjut', [PeringatanController::class, 'tindakLanjut'])->name('peringatan.tindak-lanjut');
     });
 
-    // Pengguna, rasio, dan ambang: hanya pemilik. Peran pencatat transaksi
-    // tidak punya jalan ke rute ini.
+    // Pengguna, rasio, dan ambang: hanya pemilik.
     Route::middleware('peran:pemilik')->prefix('pengaturan')->group(function () {
         Route::get('/', [PengaturanController::class, 'index'])->name('pengaturan');
         Route::put('/ambang', [PengaturanController::class, 'ambang'])->name('pengaturan.ambang');

@@ -49,6 +49,10 @@ class PenggunaController extends Controller
             }
         }
 
+        if (! $user->aktif && $user->peran === User::KOORDINATOR) {
+            $this->harusKoordinatorTunggal($user->cabang_id, $user, 'pengguna');
+        }
+
         $user->update(['aktif' => ! $user->aktif]);
 
         return back()->with('pesan', $user->nama.($user->aktif ? ' diaktifkan kembali.' : ' dinonaktifkan.'));
@@ -64,15 +68,38 @@ class PenggunaController extends Controller
             'cabang_id' => ['nullable', 'integer', 'exists:cabang,id'],
         ]);
 
-        $perluCabang = in_array($data['peran'], [User::KOORDINATOR, User::ADMIN], true);
+        $perluCabang = $data['peran'] === User::KOORDINATOR;
         if ($perluCabang && empty($data['cabang_id'])) {
-            throw ValidationException::withMessages(['cabang_id' => 'Koordinator dan admin harus punya cabang.']);
+            throw ValidationException::withMessages(['cabang_id' => 'Koordinator cabang harus punya cabang.']);
         }
         if (! $perluCabang) {
             $data['cabang_id'] = null;
         }
 
+        // Akun nonaktif boleh tetap berperan koordinator; yang dibatasi hanya yang aktif.
+        if ($perluCabang && ($user?->aktif ?? true)) {
+            $this->harusKoordinatorTunggal((int) $data['cabang_id'], $user, 'cabang_id');
+        }
+
         return $data;
+    }
+
+    /** Satu cabang hanya boleh punya satu koordinator aktif. */
+    private function harusKoordinatorTunggal(int $cabangId, ?User $kecuali, string $kolom): void
+    {
+        $lain = User::with('cabang')
+            ->where('peran', User::KOORDINATOR)
+            ->where('cabang_id', $cabangId)
+            ->where('aktif', true)
+            ->when($kecuali, fn ($q) => $q->whereKeyNot($kecuali->id))
+            ->first();
+
+        if ($lain) {
+            throw ValidationException::withMessages([$kolom => sprintf(
+                'Cabang %s sudah punya koordinator aktif (%s). Nonaktifkan akun itu dulu, atau pilih cabang lain.',
+                $lain->cabang->nama, $lain->nama,
+            )]);
+        }
     }
 
     private function harusBukanPemilikTerakhir(User $user, string $pesan): void

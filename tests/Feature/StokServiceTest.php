@@ -26,7 +26,7 @@ class StokServiceTest extends TestCase
     {
         $this->stok->catat(
             $this->cabang('SKP')->id, $this->bahan('SBN')->id, MutasiStok::KELUAR, $jumlah,
-            MutasiStok::SUMBER_TRANSAKSI, 'UJI', $this->pengguna('admin.sukapura')->id,
+            MutasiStok::SUMBER_TRANSAKSI, 'UJI', $this->pengguna('koordinator.sukapura')->id,
         );
     }
 

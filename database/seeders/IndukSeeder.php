@@ -29,8 +29,6 @@ class IndukSeeder extends Seeder
             ['Dimas Prasetyo', 'keuangan@zyngga.test', User::KEUANGAN, null],
             ['Rina Marlina', 'koordinator.sukapura@zyngga.test', User::KOORDINATOR, $skp->id],
             ['Asep Saepudin', 'koordinator.sukabirus@zyngga.test', User::KOORDINATOR, $skb->id],
-            ['Siti Nurhaliza', 'admin.sukapura@zyngga.test', User::ADMIN, $skp->id],
-            ['Yuni Kartika', 'admin.sukabirus@zyngga.test', User::ADMIN, $skb->id],
         ];
         foreach ($pengguna as [$nama, $email, $peran, $cabangId]) {
             User::create([
@@ -54,10 +52,14 @@ class IndukSeeder extends Seeder
         foreach ($belakang as $b) {
             foreach ($depan as $d) {
                 $urut++;
+                $telepon = '0812'.str_pad((string) (34500000 + $urut * 7919), 8, '0', STR_PAD_LEFT);
                 $baris[] = [
                     'nama' => "$d $b",
                     'alamat' => $jalan[$urut % count($jalan)].' No. '.(($urut * 7) % 120 + 1),
-                    'no_telepon' => '0812'.str_pad((string) (34500000 + $urut * 7919), 8, '0', STR_PAD_LEFT),
+                    'no_telepon' => $telepon,
+                    'telepon_normal' => $telepon,
+                    'jenis_kelamin' => in_array($d, ['Citra', 'Dewi', 'Gita', 'Indah', 'Kartika', 'Maya', 'Putri', 'Sari', 'Wulan'], true)
+                        ? Pelanggan::PEREMPUAN : Pelanggan::LAKI_LAKI,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ];

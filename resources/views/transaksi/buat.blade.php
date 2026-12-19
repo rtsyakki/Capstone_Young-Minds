@@ -30,12 +30,13 @@
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="sm:col-span-2">
                         <label for="nama_pelanggan" class="label">Nama pelanggan</label>
-                        <input id="nama_pelanggan" name="nama_pelanggan" value="{{ old('nama_pelanggan') }}" list="daftar-pelanggan" required autocomplete="off" class="isian" placeholder="Ketik nama">
-                        <datalist id="daftar-pelanggan">
-                            @foreach ($pelanggan as $p)
-                                <option value="{{ $p->nama }}"></option>
-                            @endforeach
-                        </datalist>
+                        <div class="relative" id="kotak-pelanggan">
+                            <input id="nama_pelanggan" name="nama_pelanggan" value="{{ old('nama_pelanggan') }}" required autocomplete="off" class="isian"
+                                placeholder="Ketik nama atau nomor telepon" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="saran-pelanggan">
+                            <ul id="saran-pelanggan" role="listbox" aria-label="Pelanggan lama" hidden
+                                class="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-garis bg-kertas py-1 shadow-lg"></ul>
+                        </div>
+                        <p id="info-pelanggan" class="mt-1.5 text-xs text-tinta-2">Pelanggan lama muncul saat diketik. Pilih untuk mengisi alamat, telepon, dan jenis kelamin otomatis.</p>
                         @error('nama_pelanggan') <p class="galat">{{ $message }}</p> @enderror
                     </div>
                     <div>
@@ -44,9 +45,12 @@
                     </div>
                     <div>
                         <label for="no_telepon" class="label">Nomor telepon</label>
-                        <input id="no_telepon" name="no_telepon" value="{{ old('no_telepon') }}" class="isian" inputmode="tel" placeholder="Boleh dikosongkan">
+                        <input id="no_telepon" name="no_telepon" value="{{ old('no_telepon') }}" required maxlength="20" class="isian" inputmode="tel" autocomplete="off" placeholder="08xx">
+                        @error('no_telepon') <p class="galat">{{ $message }}</p> @enderror
                     </div>
                 </div>
+
+                @include('bagian.jenis-kelamin', ['terpilih' => old('jenis_kelamin')])
 
                 <fieldset>
                     <legend class="label">Layanan</legend>
@@ -122,6 +126,7 @@
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold">{{ $t->pelanggan->nama }}</p>
                                 <p class="text-xs text-tinta-2">{{ $t->tanggal->format('H.i') }}, {{ angka($t->berat) }} {{ $t->layanan->satuan }}, {{ $t->metode_bayar === 'cash' ? 'Cash' : 'Transfer' }}</p>
+                                <a href="{{ route('transaksi.ubah', $t) }}" class="tautan text-xs">Ubah</a>
                             </div>
                             <div class="text-right">
                                 <p class="text-sm font-bold tabular-nums">{{ rupiah($t->nilai) }}</p>
@@ -167,14 +172,102 @@
         form.addEventListener('change', perbarui);
         perbarui();
 
-        // Pelanggan lama: alamat dan nomor terisi sendiri.
-        form.querySelector('#nama_pelanggan').addEventListener('change', (e) => {
-            const cocok = pelanggan.find((p) => p.nama.toLowerCase() === e.target.value.trim().toLowerCase());
-            if (!cocok) return;
-            const alamat = form.querySelector('#alamat');
-            const telepon = form.querySelector('#no_telepon');
-            if (!alamat.value) alamat.value = cocok.alamat ?? '';
-            if (!telepon.value) telepon.value = cocok.no_telepon ?? '';
+        // Pelanggan lama: cari dari nama atau nomor, lalu isi datanya sekaligus.
+        const nama = form.querySelector('#nama_pelanggan');
+        const saran = document.getElementById('saran-pelanggan');
+        const info = document.getElementById('info-pelanggan');
+        const teksInfo = info.textContent;
+        const labelJenisKelamin = { L: 'Laki-laki', P: 'Perempuan' };
+        const digit = (teks) => (teks ?? '').replace(/\D+/g, '').replace(/^62/, '0').replace(/^8/, '08');
+        let hasil = [];
+        let sorot = -1;
+
+        const tutup = () => {
+            saran.hidden = true;
+            nama.setAttribute('aria-expanded', 'false');
+            nama.removeAttribute('aria-activedescendant');
+            sorot = -1;
+        };
+
+        const pilih = (p) => {
+            nama.value = p.nama;
+            form.querySelector('#alamat').value = p.alamat ?? '';
+            form.querySelector('#no_telepon').value = p.no_telepon ?? '';
+            form.querySelectorAll('input[name="jenis_kelamin"]').forEach((r) => {
+                r.checked = r.value === p.jenis_kelamin;
+            });
+            info.textContent = 'Data pelanggan lama terisi. Periksa lagi bila ada yang berubah.';
+            info.classList.add('text-baik', 'font-semibold');
+            tutup();
+        };
+
+        const tandai = (i) => {
+            sorot = i;
+            saran.querySelectorAll('[role="option"]').forEach((el, n) => {
+                el.setAttribute('aria-selected', String(n === i));
+                el.classList.toggle('bg-nila-muda', n === i);
+                if (n === i) {
+                    el.scrollIntoView({ block: 'nearest' });
+                    nama.setAttribute('aria-activedescendant', el.id);
+                }
+            });
+        };
+
+        const tampilkan = () => {
+            const kata = nama.value.trim().toLowerCase();
+            const angka = digit(kata);
+            hasil = kata.length < 1 ? [] : pelanggan.filter((p) =>
+                p.nama.toLowerCase().includes(kata) || (angka.length >= 3 && digit(p.no_telepon).includes(angka)),
+            ).slice(0, 8);
+
+            saran.replaceChildren(...hasil.map((p, i) => {
+                const li = document.createElement('li');
+                li.id = 'saran-' + i;
+                li.setAttribute('role', 'option');
+                li.setAttribute('aria-selected', 'false');
+                li.className = 'cursor-pointer px-4 py-2.5 hover:bg-latar';
+                const judul = document.createElement('span');
+                judul.className = 'block text-sm font-semibold';
+                judul.textContent = p.nama;
+                const rinci = document.createElement('span');
+                rinci.className = 'block truncate text-xs text-tinta-2';
+                rinci.textContent = [p.no_telepon, labelJenisKelamin[p.jenis_kelamin], p.alamat].filter(Boolean).join(' · ') || 'Tanpa nomor telepon';
+                li.append(judul, rinci);
+                // mousedown supaya terpilih sebelum kotak isian kehilangan fokus.
+                li.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    pilih(p);
+                });
+                return li;
+            }));
+
+            const ada = hasil.length > 0;
+            saran.hidden = !ada;
+            nama.setAttribute('aria-expanded', String(ada));
+            sorot = -1;
+        };
+
+        nama.addEventListener('input', () => {
+            info.textContent = teksInfo;
+            info.classList.remove('text-baik', 'font-semibold');
+            tampilkan();
+        });
+        nama.addEventListener('focus', tampilkan);
+        nama.addEventListener('blur', tutup);
+        nama.addEventListener('keydown', (e) => {
+            if (saran.hidden) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                tandai((sorot + 1) % hasil.length);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                tandai((sorot - 1 + hasil.length) % hasil.length);
+            } else if (e.key === 'Enter' && sorot >= 0) {
+                e.preventDefault();
+                pilih(hasil[sorot]);
+            } else if (e.key === 'Escape') {
+                tutup();
+            }
         });
     })();
 </script>

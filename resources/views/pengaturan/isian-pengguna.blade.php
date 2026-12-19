@@ -15,7 +15,7 @@
     <label for="{{ $awalan }}-peran" class="label">Peran</label>
     <select id="{{ $awalan }}-peran" name="peran" class="isian isian-kecil">
         @foreach (\App\Models\User::LABEL_PERAN as $kunci => $label)
-            <option value="{{ $kunci }}" @selected(($u?->peran ?? 'admin') === $kunci)>{{ $label }}</option>
+            <option value="{{ $kunci }}" @selected(($u?->peran ?? \App\Models\User::KOORDINATOR) === $kunci)>{{ $label }}</option>
         @endforeach
     </select>
 </div>

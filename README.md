@@ -49,8 +49,6 @@ Semua akun memakai kata sandi `zyngga123`.
 | Admin Keuangan | `keuangan@zyngga.test` | kedua cabang |
 | Koordinator Cabang | `koordinator.sukapura@zyngga.test` | Sukapura |
 | Koordinator Cabang | `koordinator.sukabirus@zyngga.test` | Sukabirus |
-| Admin | `admin.sukapura@zyngga.test` | Sukapura |
-| Admin | `admin.sukabirus@zyngga.test` | Sukabirus |
 
 Ini akun untuk demo. Di produksi (`APP_ENV=production`) seeder tidak
 membuat akun ini maupun riwayat 60 hari; lihat bagian Pasang di server.
@@ -75,7 +73,7 @@ sudah punya domain, arahkan record A ke IP VPS lalu jalankan dengan
 Setelah itu:
 
 1. Buat akun pemilik: `cd /var/www/zyngga && sudo -u zyngga php artisan zyngga:pemilik`
-2. Masuk, buat akun koordinator, admin, dan keuangan di Pengaturan.
+2. Masuk, buat akun koordinator cabang dan admin keuangan di Pengaturan.
 3. Catat stok awal tiap bahan per cabang lewat Persediaan → Stok Masuk.
 
 Memasang versi baru setelah `git push`: `sudo bash /var/www/zyngga/deploy/perbarui.sh`
@@ -87,18 +85,21 @@ ditolak supaya data tidak terhapus tak sengaja.
 
 ## Hak akses
 
-| Modul | Pemilik | Koordinator | Admin | Keuangan |
-|---|---|---|---|---|
-| Dasbor | 2 cabang | cabang sendiri | – | 2 cabang, tanpa peringatan |
-| Input transaksi | ya | – | cabang sendiri | – |
-| Rekap transaksi | 2 cabang | – | milik sendiri hari ini | 2 cabang, baca saja |
-| Persediaan, stok masuk, stok opname | 2 cabang | cabang sendiri | – | – |
-| Peringatan | 2 cabang | cabang sendiri | – | – |
-| Pengaturan (pengguna, rasio, ambang) | ya | – | – | – |
+| Modul | Pemilik | Koordinator cabang | Admin keuangan |
+|---|---|---|---|
+| Dasbor | 2 cabang, termasuk Pelanggan Baru | cabang sendiri | 2 cabang, tanpa peringatan |
+| Input & ubah transaksi | 2 cabang (pilih cabang) | cabang sendiri | – |
+| Rekap transaksi | 2 cabang | cabang sendiri | 2 cabang, baca saja |
+| Persediaan, stok masuk, stok opname | 2 cabang (pilih cabang) | cabang sendiri | – |
+| Peringatan | 2 cabang | cabang sendiri | – |
+| Pengaturan (pengguna, rasio, ambang) | ya | – | – |
 
 Dijaga di tiga lapis: menu, middleware rute (`peran:`), dan pembatasan
-`cabang_id` di query. Admin yang mencatat transaksi tidak punya rute untuk
-mengubah rasio atau ambang.
+`cabang_id` di query. Koordinator tidak punya rute untuk mengubah rasio
+atau ambang. Ubah transaksi hanya untuk data pelanggan dan pembayaran;
+berat, layanan, parfum, dan cabang terkunci karena sudah memotong stok.
+Satu cabang hanya boleh punya satu koordinator aktif; untuk mengganti,
+nonaktifkan koordinator lama dulu di Pengaturan.
 
 ## Cara kerja
 

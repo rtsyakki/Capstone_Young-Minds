@@ -26,7 +26,7 @@ class TransaksiService
 
     /**
      * @param  array{nama_pelanggan?: string, pelanggan_id?: int, alamat?: ?string, no_telepon?: ?string,
-     *     cabang_id: int, layanan_id: int, parfum_id?: ?int, berat: float|string,
+     *     jenis_kelamin?: ?string, cabang_id: int, layanan_id: int, parfum_id?: ?int, berat: float|string,
      *     metode_bayar: string, belum_bayar?: bool}  $data
      */
     public function simpan(array $data, User $user, ?CarbonInterface $tanggal = null): Transaksi
@@ -104,7 +104,32 @@ class TransaksiService
             ->get();
     }
 
-    /** Pelanggan lama dipakai ulang bila nama dan nomor teleponnya sama. */
+    /**
+     * Ubah data yang tidak memengaruhi stok: pelanggan dan pembayaran.
+     * Berat, layanan, parfum, dan cabang sengaja tidak bisa diubah karena
+     * stoknya sudah terpotong dan menjadi dasar estimasi stok opname.
+     *
+     * @param  array{nama_pelanggan: string, alamat?: ?string, no_telepon?: ?string, jenis_kelamin?: ?string,
+     *     metode_bayar: string, status_bayar: string}  $data
+     */
+    public function perbaruiData(Transaksi $transaksi, array $data): Transaksi
+    {
+        return DB::transaction(function () use ($transaksi, $data) {
+            $transaksi->update([
+                'pelanggan_id' => $this->pelanggan($data)->id,
+                'metode_bayar' => $data['metode_bayar'],
+                'status_bayar' => $data['status_bayar'],
+            ]);
+
+            return $transaksi;
+        });
+    }
+
+    /**
+     * Pelanggan lama dipakai ulang bila nama dan nomor teleponnya sama
+     * (nomor dibandingkan setelah dinormalkan). Pelanggan lama yang belum
+     * punya nomor dilengkapi nomornya, bukan dibuat ulang.
+     */
     private function pelanggan(array $data): Pelanggan
     {
         $nama = trim((string) ($data['nama_pelanggan'] ?? ''));
@@ -113,18 +138,37 @@ class TransaksiService
         }
 
         $telepon = trim((string) ($data['no_telepon'] ?? '')) ?: null;
+        $teleponNormal = telepon_normal($telepon);
         $alamat = trim((string) ($data['alamat'] ?? '')) ?: null;
+        $jenisKelamin = $data['jenis_kelamin'] ?? null;
 
         $pelanggan = Pelanggan::where('nama', $nama)
-            ->when($telepon, fn ($q) => $q->where('no_telepon', $telepon))
+            ->when($teleponNormal, fn ($q) => $q->where('telepon_normal', $teleponNormal))
             ->first();
 
-        if (! $pelanggan) {
-            return Pelanggan::create(['nama' => $nama, 'alamat' => $alamat, 'no_telepon' => $telepon]);
+        if (! $pelanggan && $teleponNormal) {
+            $pelanggan = Pelanggan::where('nama', $nama)->whereNull('telepon_normal')->first();
         }
 
-        if ($alamat && $pelanggan->alamat !== $alamat) {
-            $pelanggan->update(['alamat' => $alamat]);
+        if (! $pelanggan) {
+            return Pelanggan::create([
+                'nama' => $nama,
+                'alamat' => $alamat,
+                'no_telepon' => $telepon,
+                'telepon_normal' => $teleponNormal,
+                'jenis_kelamin' => $jenisKelamin,
+            ]);
+        }
+
+        $ubah = array_filter([
+            'alamat' => $alamat && $pelanggan->alamat !== $alamat ? $alamat : null,
+            'no_telepon' => $teleponNormal && ! $pelanggan->telepon_normal ? $telepon : null,
+            'telepon_normal' => $teleponNormal && ! $pelanggan->telepon_normal ? $teleponNormal : null,
+            'jenis_kelamin' => $jenisKelamin && $pelanggan->jenis_kelamin !== $jenisKelamin ? $jenisKelamin : null,
+        ]);
+
+        if ($ubah) {
+            $pelanggan->update($ubah);
         }
 
         return $pelanggan;

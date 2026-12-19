@@ -40,7 +40,7 @@ class TransaksiServiceTest extends TestCase
             'parfum_id' => $this->bahan('PRF-NGT')->id,
             'berat' => 10,
             'metode_bayar' => 'cash',
-        ], $ubah), $this->pengguna('admin.sukapura'));
+        ], $ubah), $this->pengguna('koordinator.sukapura'));
     }
 
     public function test_kiloan_memotong_sabun_dan_parfum_terpilih(): void
@@ -57,7 +57,7 @@ class TransaksiServiceTest extends TestCase
         foreach ($mutasi as $m) {
             $this->assertSame('keluar', $m->jenis);
             $this->assertSame($transaksi->nomor_nota, $m->referensi_sumber);
-            $this->assertSame($this->pengguna('admin.sukapura')->id, $m->user_id);
+            $this->assertSame($this->pengguna('koordinator.sukapura')->id, $m->user_id);
             $this->assertSame(0.05, $m->jumlah);
         }
     }

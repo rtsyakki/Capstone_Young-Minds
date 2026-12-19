@@ -15,6 +15,9 @@
 
             <dl class="mt-5 space-y-2 border-y border-dashed border-garis py-4 text-sm">
                 <div class="flex justify-between gap-4"><dt class="text-tinta-2">Pelanggan</dt><dd class="text-right font-semibold">{{ $transaksi->pelanggan->nama }}</dd></div>
+                @if ($transaksi->pelanggan->no_telepon)
+                    <div class="flex justify-between gap-4"><dt class="text-tinta-2">Telepon</dt><dd class="text-right font-semibold tabular-nums">{{ $transaksi->pelanggan->no_telepon }}</dd></div>
+                @endif
                 <div class="flex justify-between gap-4"><dt class="text-tinta-2">Layanan</dt><dd class="text-right font-semibold">{{ $transaksi->layanan->nama }}</dd></div>
                 @if ($transaksi->parfum)
                     <div class="flex justify-between gap-4"><dt class="text-tinta-2">Parfum</dt><dd class="text-right font-semibold">{{ $transaksi->parfum->nama }}</dd></div>
@@ -57,9 +60,8 @@
 
         <div class="mt-6 grid gap-2 sm:grid-cols-2">
             <a href="{{ route('transaksi.buat') }}" class="tombol">Transaksi baru</a>
-            @if (auth()->user()->punyaPeran('pemilik', 'koordinator'))
-                <a href="{{ route('persediaan', ['cabang' => $transaksi->cabang_id]) }}" class="tombol-sekunder">Lihat persediaan</a>
-            @endif
+            <a href="{{ route('transaksi.ubah', $transaksi) }}" class="tombol-sekunder">Ubah data transaksi</a>
+            <a href="{{ route('persediaan', ['cabang' => $transaksi->cabang_id]) }}" class="tombol-sekunder sm:col-span-2">Lihat persediaan</a>
         </div>
     </div>
 @endsection
