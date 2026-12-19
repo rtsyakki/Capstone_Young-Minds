@@ -11,6 +11,7 @@ return [
     'unique' => ':Attribute sudah dipakai.',
     'exists' => ':Attribute yang dipilih tidak ditemukan.',
     'in' => ':Attribute yang dipilih tidak sah.',
+    'regex' => 'Format :attribute tidak sah.',
     'max' => [
         'string' => ':Attribute paling banyak :max huruf.',
         'numeric' => ':Attribute paling besar :max.',
@@ -25,6 +26,8 @@ return [
         'nama_pelanggan' => 'nama pelanggan',
         'alamat' => 'alamat',
         'no_telepon' => 'nomor telepon',
+        'jenis_kelamin' => 'jenis kelamin',
+        'status_bayar' => 'status bayar',
         'cabang_id' => 'cabang',
         'layanan_id' => 'layanan',
         'parfum_id' => 'parfum',

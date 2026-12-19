@@ -38,6 +38,7 @@
                 <tr>
                     <th>Nota</th><th>Cabang</th><th>Pelanggan</th><th>Layanan</th>
                     <th class="angka">Berat</th><th class="angka">Nilai</th><th>Bayar</th><th>Pencatat</th>
+                    @if ($bolehUbah) <th><span class="sr-only">Aksi</span></th> @endif
                 </tr>
             </thead>
             <tbody>
@@ -56,7 +57,7 @@
                             {{ $t->metode_bayar === 'cash' ? 'Cash' : 'Transfer' }}
                             @if ($t->status_bayar === 'belum')
                                 <span class="lencana lencana-awas ml-1">Belum</span>
-                                @if ($bolehLunas)
+                                @if ($bolehUbah)
                                     <form method="POST" action="{{ route('transaksi.lunas', $t) }}" class="mt-1">
                                         @csrf @method('PATCH')
                                         <button class="tautan text-xs">Tandai lunas</button>
@@ -65,9 +66,12 @@
                             @endif
                         </td>
                         <td class="whitespace-nowrap text-tinta-2">{{ $t->user->nama }}</td>
+                        @if ($bolehUbah)
+                            <td class="text-right"><a href="{{ route('transaksi.ubah', $t) }}" class="tautan">Ubah</a></td>
+                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="py-8 text-center text-tinta-2">Tidak ada transaksi pada rentang ini. Coba ubah tanggal atau cabang.</td></tr>
+                    <tr><td colspan="{{ $bolehUbah ? 9 : 8 }}" class="py-8 text-center text-tinta-2">Tidak ada transaksi pada rentang ini. Coba ubah tanggal atau cabang.</td></tr>
                 @endforelse
             </tbody>
         </table>

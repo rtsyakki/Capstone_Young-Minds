@@ -91,7 +91,7 @@ class PengaturanTest extends TestCase
         $sabun = $this->bahan('SBN')->id;
         $kiloan = $this->layanan('KLO')->id;
 
-        foreach (['admin.sukapura', 'koordinator.sukapura', 'keuangan'] as $email) {
+        foreach (['koordinator.sukapura', 'koordinator.sukabirus', 'keuangan'] as $email) {
             $this->actingAs($this->pengguna($email));
 
             $this->put('/pengaturan/ambang', ['ambang' => '50'])->assertForbidden();
@@ -110,17 +110,19 @@ class PengaturanTest extends TestCase
 
     public function test_pemilik_menambah_dan_mengubah_pengguna(): void
     {
+        $this->pengguna('koordinator.sukabirus')->update(['aktif' => false]);
+
         $this->actingAs($this->pengguna('pemilik'))->post('/pengaturan/pengguna', [
-            'nama' => 'Admin Baru', 'email' => 'baru@zyngga.test', 'password' => 'rahasia123',
-            'peran' => 'admin', 'cabang_id' => $this->cabang('SKB')->id,
+            'nama' => 'Koordinator Baru', 'email' => 'baru@zyngga.test', 'password' => 'rahasia123',
+            'peran' => 'koordinator', 'cabang_id' => $this->cabang('SKB')->id,
         ])->assertRedirect();
 
         $baru = User::where('email', 'baru@zyngga.test')->sole();
-        $this->assertSame('admin', $baru->peran);
+        $this->assertSame('koordinator', $baru->peran);
         $this->assertSame($this->cabang('SKB')->id, $baru->cabang_id);
 
         $this->put("/pengaturan/pengguna/{$baru->id}", [
-            'nama' => 'Admin Baru', 'email' => 'baru@zyngga.test', 'password' => '', 'peran' => 'keuangan',
+            'nama' => 'Koordinator Baru', 'email' => 'baru@zyngga.test', 'password' => '', 'peran' => 'keuangan',
             'cabang_id' => $this->cabang('SKB')->id,
         ])->assertRedirect();
 
@@ -132,11 +134,61 @@ class PengaturanTest extends TestCase
         $this->post('/login', ['email' => 'baru@zyngga.test', 'password' => 'rahasia123'])->assertRedirect(route('dasbor'));
     }
 
-    public function test_admin_tanpa_cabang_ditolak(): void
+    public function test_koordinator_tanpa_cabang_ditolak(): void
     {
         $this->actingAs($this->pengguna('pemilik'))->post('/pengaturan/pengguna', [
-            'nama' => 'Tanpa Cabang', 'email' => 'tc@zyngga.test', 'password' => 'rahasia123', 'peran' => 'admin',
+            'nama' => 'Tanpa Cabang', 'email' => 'tc@zyngga.test', 'password' => 'rahasia123', 'peran' => 'koordinator',
         ])->assertSessionHasErrors('cabang_id');
+    }
+
+    public function test_satu_cabang_hanya_satu_koordinator_aktif(): void
+    {
+        $lama = $this->pengguna('koordinator.sukapura');
+        $keuangan = $this->pengguna('keuangan');
+        $this->actingAs($this->pengguna('pemilik'));
+
+        $this->post('/pengaturan/pengguna', [
+            'nama' => 'Koordinator Kedua', 'email' => 'kedua@zyngga.test', 'password' => 'rahasia123',
+            'peran' => 'koordinator', 'cabang_id' => $this->cabang('SKP')->id,
+        ])->assertSessionHasErrors('cabang_id');
+        $this->assertFalse(User::where('email', 'kedua@zyngga.test')->exists());
+
+        $this->put("/pengaturan/pengguna/{$keuangan->id}", [
+            'nama' => $keuangan->nama, 'email' => $keuangan->email, 'peran' => 'koordinator', 'cabang_id' => $this->cabang('SKP')->id,
+        ])->assertSessionHasErrors('cabang_id');
+        $this->assertSame('keuangan', $keuangan->refresh()->peran);
+
+        $koordinatorSkb = $this->pengguna('koordinator.sukabirus');
+        $this->put("/pengaturan/pengguna/{$koordinatorSkb->id}", [
+            'nama' => $koordinatorSkb->nama, 'email' => $koordinatorSkb->email, 'peran' => 'koordinator', 'cabang_id' => $this->cabang('SKP')->id,
+        ])->assertSessionHasErrors('cabang_id');
+
+        // Menyimpan ulang koordinator itu sendiri tetap boleh.
+        $this->put("/pengaturan/pengguna/{$lama->id}", [
+            'nama' => 'Rina M.', 'email' => $lama->email, 'peran' => 'koordinator', 'cabang_id' => $this->cabang('SKP')->id,
+        ])->assertSessionHasNoErrors();
+
+        // Ganti koordinator: nonaktifkan yang lama dulu, lalu tambah yang baru.
+        $this->patch("/pengaturan/pengguna/{$lama->id}/aktif")->assertSessionHasNoErrors();
+        $this->post('/pengaturan/pengguna', [
+            'nama' => 'Koordinator Kedua', 'email' => 'kedua@zyngga.test', 'password' => 'rahasia123',
+            'peran' => 'koordinator', 'cabang_id' => $this->cabang('SKP')->id,
+        ])->assertSessionHasNoErrors();
+
+        // Yang lama tidak bisa diaktifkan lagi selama penggantinya aktif.
+        $this->patch("/pengaturan/pengguna/{$lama->id}/aktif")->assertSessionHasErrors('pengguna');
+        $this->assertFalse($lama->refresh()->aktif);
+    }
+
+    public function test_peran_admin_tidak_bisa_dipilih_lagi(): void
+    {
+        $this->actingAs($this->pengguna('pemilik'))->post('/pengaturan/pengguna', [
+            'nama' => 'Admin Lama', 'email' => 'al@zyngga.test', 'password' => 'rahasia123',
+            'peran' => 'admin', 'cabang_id' => $this->cabang('SKP')->id,
+        ])->assertSessionHasErrors('peran');
+
+        $this->assertFalse(User::where('email', 'al@zyngga.test')->exists());
+        $this->get('/pengaturan')->assertOk()->assertDontSee('<option value="admin"', false)->assertSee('Admin Keuangan');
     }
 
     public function test_pemilik_tidak_bisa_menonaktifkan_diri_sendiri_atau_pemilik_terakhir(): void
@@ -148,19 +200,19 @@ class PengaturanTest extends TestCase
         $this->assertTrue($pemilik->refresh()->aktif);
 
         $this->put("/pengaturan/pengguna/{$pemilik->id}", [
-            'nama' => $pemilik->nama, 'email' => $pemilik->email, 'peran' => 'admin', 'cabang_id' => $this->cabang('SKP')->id,
+            'nama' => $pemilik->nama, 'email' => $pemilik->email, 'peran' => 'keuangan',
         ])->assertSessionHasErrors('pengguna');
         $this->assertSame('pemilik', $pemilik->refresh()->peran);
     }
 
-    public function test_pemilik_menonaktifkan_admin(): void
+    public function test_pemilik_menonaktifkan_koordinator(): void
     {
-        $admin = $this->pengguna('admin.sukapura');
+        $koordinator = $this->pengguna('koordinator.sukapura');
 
-        $this->actingAs($this->pengguna('pemilik'))->patch("/pengaturan/pengguna/{$admin->id}/aktif")->assertRedirect();
-        $this->assertFalse($admin->refresh()->aktif);
+        $this->actingAs($this->pengguna('pemilik'))->patch("/pengaturan/pengguna/{$koordinator->id}/aktif")->assertRedirect();
+        $this->assertFalse($koordinator->refresh()->aktif);
 
         // Sesi yang masih terbuka ikut ditutup.
-        $this->actingAs($admin)->get('/transaksi/baru')->assertRedirect(route('login'));
+        $this->actingAs($koordinator)->get('/transaksi/baru')->assertRedirect(route('login'));
     }
 }

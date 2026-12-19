@@ -17,14 +17,11 @@ class User extends Authenticatable
 
     public const KOORDINATOR = 'koordinator';
 
-    public const ADMIN = 'admin';
-
     public const KEUANGAN = 'keuangan';
 
     public const LABEL_PERAN = [
         self::PEMILIK => 'Pemilik',
         self::KOORDINATOR => 'Koordinator Cabang',
-        self::ADMIN => 'Admin',
         self::KEUANGAN => 'Admin Keuangan',
     ];
 
@@ -78,6 +75,6 @@ class User extends Authenticatable
     /** Halaman pertama setelah login. */
     public function beranda(): string
     {
-        return $this->peran === self::ADMIN ? route('transaksi.buat') : route('dasbor');
+        return route('dasbor');
     }
 }

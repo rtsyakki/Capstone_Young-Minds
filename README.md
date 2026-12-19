@@ -13,7 +13,7 @@ Laravel 13, MySQL, Blade, Tailwind CSS, Chart.js.
 
 ## Menjalankan
 
-Butuh PHP 8.3+, Composer, Node 20+, dan MySQL.
+Butuh PHP 8.4+, Composer, Node 20.19+, dan MySQL.
 
 ```bash
 composer install
@@ -49,25 +49,57 @@ Semua akun memakai kata sandi `zyngga123`.
 | Admin Keuangan | `keuangan@zyngga.test` | kedua cabang |
 | Koordinator Cabang | `koordinator.sukapura@zyngga.test` | Sukapura |
 | Koordinator Cabang | `koordinator.sukabirus@zyngga.test` | Sukabirus |
-| Admin | `admin.sukapura@zyngga.test` | Sukapura |
-| Admin | `admin.sukabirus@zyngga.test` | Sukabirus |
 
-Ini akun untuk demo. Ganti kata sandinya sebelum dipakai sungguhan.
+Ini akun untuk demo. Di produksi (`APP_ENV=production`) seeder tidak
+membuat akun ini maupun riwayat 60 hari; lihat bagian Pasang di server.
+
+## Pasang di server
+
+Untuk VPS Ubuntu 22.04/24.04 yang masih kosong, cukup satu perintah
+sebagai root:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/rtsyakki/Capstone_Young-Minds/main/deploy/pasang-server.sh
+sudo bash pasang-server.sh
+```
+
+Skrip memasang Nginx, PHP 8.4 (PPA ondrej), MySQL, Node 22 untuk build,
+membuat basis data dengan kata sandi acak, menjalankan migrasi dan data
+induk, lalu meminta sertifikat HTTPS Let's Encrypt. Tanpa domain, alamatnya
+`https://<ip-dengan-strip>.sslip.io`, misalnya `103-10-20-30.sslip.io`. Bila
+sudah punya domain, arahkan record A ke IP VPS lalu jalankan dengan
+`DOMAIN=laundry.contoh.com`.
+
+Setelah itu:
+
+1. Buat akun pemilik: `cd /var/www/zyngga && sudo -u zyngga php artisan zyngga:pemilik`
+2. Masuk, buat akun koordinator cabang dan admin keuangan di Pengaturan.
+3. Catat stok awal tiap bahan per cabang lewat Persediaan → Stok Masuk.
+
+Memasang versi baru setelah `git push`: `sudo bash /var/www/zyngga/deploy/perbarui.sh`
+(basis data dicadangkan dulu). Cadangan harian ada di `/var/backups/zyngga`,
+disimpan 14 hari.
+
+Di produksi semua tautan dipaksa HTTPS dan `migrate:fresh`/`db:wipe`
+ditolak supaya data tidak terhapus tak sengaja.
 
 ## Hak akses
 
-| Modul | Pemilik | Koordinator | Admin | Keuangan |
-|---|---|---|---|---|
-| Dasbor | 2 cabang | cabang sendiri | – | 2 cabang, tanpa peringatan |
-| Input transaksi | ya | – | cabang sendiri | – |
-| Rekap transaksi | 2 cabang | – | milik sendiri hari ini | 2 cabang, baca saja |
-| Persediaan, stok masuk, stok opname | 2 cabang | cabang sendiri | – | – |
-| Peringatan | 2 cabang | cabang sendiri | – | – |
-| Pengaturan (pengguna, rasio, ambang) | ya | – | – | – |
+| Modul | Pemilik | Koordinator cabang | Admin keuangan |
+|---|---|---|---|
+| Dasbor | 2 cabang, termasuk Pelanggan Baru | cabang sendiri | 2 cabang, tanpa peringatan |
+| Input & ubah transaksi | 2 cabang (pilih cabang) | cabang sendiri | – |
+| Rekap transaksi | 2 cabang | cabang sendiri | 2 cabang, baca saja |
+| Persediaan, stok masuk, stok opname | 2 cabang (pilih cabang) | cabang sendiri | – |
+| Peringatan | 2 cabang | cabang sendiri | – |
+| Pengaturan (pengguna, rasio, ambang) | ya | – | – |
 
 Dijaga di tiga lapis: menu, middleware rute (`peran:`), dan pembatasan
-`cabang_id` di query. Admin yang mencatat transaksi tidak punya rute untuk
-mengubah rasio atau ambang.
+`cabang_id` di query. Koordinator tidak punya rute untuk mengubah rasio
+atau ambang. Ubah transaksi hanya untuk data pelanggan dan pembayaran;
+berat, layanan, parfum, dan cabang terkunci karena sudah memotong stok.
+Satu cabang hanya boleh punya satu koordinator aktif; untuk mengganti,
+nonaktifkan koordinator lama dulu di Pengaturan.
 
 ## Cara kerja
 
@@ -156,8 +188,6 @@ dijalankan, jadi hasilnya sama tiap kali di hari yang sama.
 - Ubah atau hapus transaksi (hanya bisa menandai lunas). Koreksi stok
   lewat stok opname.
 - Pengeluaran harian, kas, dan petty cash.
-- Hosting. Aplikasi dijalankan lokal; untuk dibuka pemilik dari luar perlu
-  server, domain, dan HTTPS.
 - Reset kata sandi lewat email. Pemilik mengganti kata sandi dari
   Pengaturan.
 
@@ -169,8 +199,10 @@ app/Services/TransaksiService.php   simpan transaksi + potong stok
 app/Services/OpnameService.php      stok opname + deteksi penyimpangan
 app/Services/DasborService.php      angka dan deret grafik dasbor
 app/Http/Middleware/CekPeran.php    pembatasan rute per peran
-database/seeders/IndukSeeder.php    cabang, layanan, bahan, rasio, akun
+database/seeders/DataIndukSeeder.php cabang, layanan, bahan, rasio (aman di produksi)
+database/seeders/IndukSeeder.php    data induk + akun dan pelanggan contoh
 database/seeders/RiwayatSeeder.php  riwayat 60 hari lewat service
 docs/superpowers/specs/             dokumen desain
-tests/Feature/                      63 uji: stok, transaksi, opname, akses
+tests/Feature/                      68 uji: stok, transaksi, opname, akses, produksi
+deploy/                             skrip pasang server, perbarui, cadangan
 ```

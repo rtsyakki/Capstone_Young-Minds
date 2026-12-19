@@ -15,8 +15,8 @@
     // [kunci, label, label pendek, url, pola rute, peran, kelompok]
     $menu = collect([
         ['dasbor', 'Dasbor', 'Dasbor', route('dasbor'), 'dasbor', [User::PEMILIK, User::KOORDINATOR, User::KEUANGAN], 'Ringkasan'],
-        ['baru', 'Input transaksi', 'Input', route('transaksi.buat'), 'transaksi.buat|transaksi.nota', [User::PEMILIK, User::ADMIN], 'Transaksi'],
-        ['rekap', 'Rekap transaksi', 'Rekap', route('transaksi.index'), 'transaksi.index', [User::PEMILIK, User::KEUANGAN], 'Transaksi'],
+        ['baru', 'Input transaksi', 'Input', route('transaksi.buat'), 'transaksi.buat|transaksi.nota|transaksi.ubah', [User::PEMILIK, User::KOORDINATOR], 'Transaksi'],
+        ['rekap', 'Rekap transaksi', 'Rekap', route('transaksi.index'), 'transaksi.index', [User::PEMILIK, User::KOORDINATOR, User::KEUANGAN], 'Transaksi'],
         ['stok', 'Persediaan', 'Stok', route('persediaan'), 'persediaan*', [User::PEMILIK, User::KOORDINATOR], 'Bahan'],
         ['peringatan', 'Peringatan', 'Peringatan', route('peringatan'), 'peringatan*', [User::PEMILIK, User::KOORDINATOR], 'Bahan'],
         ['pengaturan', 'Pengaturan', 'Pengaturan', route('pengaturan'), 'pengaturan*', [User::PEMILIK], 'Sistem'],

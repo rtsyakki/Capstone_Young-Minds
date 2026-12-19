@@ -81,7 +81,6 @@ class RiwayatSeeder extends Seeder
         $pemilik = User::where('peran', User::PEMILIK)->first();
 
         foreach ($cabang as $c) {
-            $admin = User::where('peran', User::ADMIN)->where('cabang_id', $c->id)->first();
             $koordinator = User::where('peran', User::KOORDINATOR)->where('cabang_id', $c->id)->first();
 
             // Saldo awal sebelum hari pertama.
@@ -97,13 +96,13 @@ class RiwayatSeeder extends Seeder
             for ($i = 0; $i < self::HARI; $i++) {
                 $hari = $mulai->addDays($i);
 
-                DB::transaction(function () use ($hari, $i, $c, $bahan, $layanan, $pelangganIds, $admin, $koordinator, $sekarang, &$seninKe) {
+                DB::transaction(function () use ($hari, $i, $c, $bahan, $layanan, $pelangganIds, $koordinator, $sekarang, &$seninKe) {
                     if ($hari->isMonday() && $i > 0) {
                         $this->seninPagi($c, $bahan, $koordinator, $hari, $seninKe);
                         $seninKe++;
                     }
 
-                    $this->transaksiSehari($c, $layanan, $bahan, $pelangganIds, $admin, $hari, $sekarang);
+                    $this->transaksiSehari($c, $layanan, $bahan, $pelangganIds, $koordinator, $hari, $sekarang);
                 });
             }
 
@@ -144,7 +143,7 @@ class RiwayatSeeder extends Seeder
         }
     }
 
-    private function transaksiSehari(Cabang $c, $layanan, $bahan, array $pelangganIds, User $admin, CarbonImmutable $hari, CarbonImmutable $sekarang): void
+    private function transaksiSehari(Cabang $c, $layanan, $bahan, array $pelangganIds, User $pencatat, CarbonImmutable $hari, CarbonImmutable $sekarang): void
     {
         $buka = $hari->setTime(8, 0);
         $tutup = $hari->setTime(20, 0);
@@ -204,7 +203,7 @@ class RiwayatSeeder extends Seeder
                 'berat' => $baris['jumlah'],
                 'metode_bayar' => mt_rand(1, 100) <= 30 ? 'cash' : 'tf',
                 'belum_bayar' => $baru && mt_rand(1, 100) <= 6,
-            ], $admin, $buka->addMinutes($menit[$n])->addSeconds(mt_rand(0, 59)));
+            ], $pencatat, $buka->addMinutes($menit[$n])->addSeconds(mt_rand(0, 59)));
         }
     }
 

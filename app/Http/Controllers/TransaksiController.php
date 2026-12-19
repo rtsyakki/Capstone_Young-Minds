@@ -13,6 +13,7 @@ use App\Services\TransaksiService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class TransaksiController extends Controller
@@ -25,7 +26,7 @@ class TransaksiController extends Controller
             'cabang' => Cabang::whereIn('id', $user->cabangIds())->orderBy('id')->get(),
             'layanan' => Layanan::orderBy('id')->get()->each(fn ($l) => $l->memakai_parfum = $l->memakaiParfum()),
             'parfum' => Bahan::where('kategori', Bahan::PARFUM)->orderBy('id')->get(),
-            'pelanggan' => Pelanggan::orderBy('nama')->get(['nama', 'alamat', 'no_telepon']),
+            'pelanggan' => Pelanggan::orderBy('nama')->get(['nama', 'alamat', 'no_telepon', 'jenis_kelamin']),
             'hariIni' => Transaksi::with(['pelanggan', 'layanan', 'cabang'])
                 ->where('user_id', $user->id)
                 ->where('tanggal', '>=', now()->startOfDay())
@@ -38,9 +39,7 @@ class TransaksiController extends Controller
     public function simpan(Request $request, TransaksiService $service): RedirectResponse
     {
         $data = $request->validate([
-            'nama_pelanggan' => ['required', 'string', 'max:100'],
-            'alamat' => ['nullable', 'string', 'max:255'],
-            'no_telepon' => ['nullable', 'string', 'max:20'],
+            ...$this->aturanPelanggan(),
             'cabang_id' => ['nullable', 'integer', 'exists:cabang,id'],
             'layanan_id' => ['required', 'integer', 'exists:layanan,id'],
             'parfum_id' => ['nullable', 'integer', 'exists:bahan,id'],
@@ -49,7 +48,7 @@ class TransaksiController extends Controller
             'belum_bayar' => ['nullable', 'boolean'],
         ]);
 
-        // Admin tidak bisa mencatat untuk cabang lain, apa pun isi formnya.
+        // Koordinator tidak bisa mencatat untuk cabang lain, apa pun isi formnya.
         $data['cabang_id'] = $this->cabangUntukCatat($request);
         if (! $data['cabang_id']) {
             return back()->withErrors(['cabang_id' => 'Pilih cabang.'])->withInput();
@@ -106,11 +105,35 @@ class TransaksiController extends Controller
             'cabang' => Cabang::whereIn('id', $user->cabangIds())->orderBy('id')->get(),
             'dari' => $dari,
             'sampai' => $sampai,
-            'bolehLunas' => $user->punyaPeran(User::PEMILIK),
+            'bolehUbah' => $user->punyaPeran(User::PEMILIK, User::KOORDINATOR),
         ]);
     }
 
-    /** Satu-satunya perubahan yang diizinkan pada transaksi tersimpan. */
+    public function ubah(Request $request, Transaksi $transaksi): View
+    {
+        $this->harusBolehCabang($request, $transaksi->cabang_id);
+
+        return view('transaksi.ubah', [
+            'transaksi' => $transaksi->load(['pelanggan', 'layanan', 'cabang', 'parfum', 'user']),
+        ]);
+    }
+
+    /** Hanya data pelanggan dan pembayaran; data yang memotong stok terkunci. */
+    public function perbarui(Request $request, Transaksi $transaksi, TransaksiService $service): RedirectResponse
+    {
+        $this->harusBolehCabang($request, $transaksi->cabang_id);
+
+        $data = $request->validate([
+            ...$this->aturanPelanggan(),
+            'metode_bayar' => ['required', 'in:cash,tf'],
+            'status_bayar' => ['required', 'in:lunas,belum'],
+        ]);
+
+        $service->perbaruiData($transaksi, $data);
+
+        return redirect()->route('transaksi.nota', $transaksi)->with('pesan', "Nota {$transaksi->nomor_nota} diperbarui.");
+    }
+
     public function lunas(Request $request, Transaksi $transaksi): RedirectResponse
     {
         $this->harusBolehCabang($request, $transaksi->cabang_id);
@@ -118,6 +141,22 @@ class TransaksiController extends Controller
         $transaksi->update(['status_bayar' => 'lunas']);
 
         return back()->with('pesan', "Nota {$transaksi->nomor_nota} ditandai lunas.");
+    }
+
+    /**
+     * Data pelanggan wajib untuk input dan ubah transaksi. Kolomnya di basis
+     * data tetap boleh kosong supaya transaksi lama tetap sah.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    private function aturanPelanggan(): array
+    {
+        return [
+            'nama_pelanggan' => ['required', 'string', 'max:100'],
+            'alamat' => ['nullable', 'string', 'max:255'],
+            'no_telepon' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s().]+$/'],
+            'jenis_kelamin' => ['required', Rule::in(array_keys(Pelanggan::LABEL_JENIS_KELAMIN))],
+        ];
     }
 
     private function tanggal(?string $teks): ?CarbonImmutable

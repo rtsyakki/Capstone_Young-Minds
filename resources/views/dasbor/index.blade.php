@@ -131,6 +131,43 @@
         </div>
     @endif
 
+    {{-- Pelanggan baru: hanya pemilik --}}
+    @if ($pelangganBaru !== null)
+        <section class="kartu mt-5 min-w-0" aria-labelledby="judul-pelanggan-baru">
+            <div class="kartu-kepala">
+                <div>
+                    <h2 id="judul-pelanggan-baru" class="judul-bagian">Pelanggan Baru</h2>
+                    <p class="text-sm text-tinta-2">Pelanggan yang transaksi pertamanya terjadi pada periode itu, dikenali dari nomor telepon</p>
+                </div>
+                <form method="GET" class="flex items-end gap-2">
+                    @include('bagian.saring-cabang')
+                    <button class="tombol tombol-kecil">Tampilkan</button>
+                </form>
+            </div>
+            <dl class="grid gap-3 p-5 sm:grid-cols-3 sm:gap-5">
+                @foreach ($pelangganBaru['periode'] as $p)
+                    <div class="rounded-xl border border-garis p-4">
+                        <dt class="text-sm text-tinta-2">{{ $p['label'] }}</dt>
+                        <dd class="mt-1 text-3xl font-bold tabular-nums tracking-tight">{{ angka($p['total'], 0) }} <span class="text-base font-semibold text-tinta-2">pelanggan</span></dd>
+                        <dd class="mt-3 flex flex-wrap gap-1.5 border-t border-garis-2 pt-3 text-xs">
+                            <span class="lencana lencana-netral">Laki-laki {{ angka($p['L'], 0) }}</span>
+                            <span class="lencana lencana-netral">Perempuan {{ angka($p['P'], 0) }}</span>
+                            @if ($p['tidak_diketahui'])
+                                <span class="lencana lencana-netral">Tidak diketahui {{ angka($p['tidak_diketahui'], 0) }}</span>
+                            @endif
+                        </dd>
+                    </div>
+                @endforeach
+            </dl>
+            <div class="px-5 pb-5">
+                <p class="text-sm font-semibold">Tren harian, 30 hari terakhir</p>
+                <div class="relative mt-2 h-56 sm:h-64">
+                    <canvas id="grafik-pelanggan-baru" role="img" aria-label="Grafik batang jumlah pelanggan baru per hari selama 30 hari terakhir"></canvas>
+                </div>
+            </div>
+        </section>
+    @endif
+
     {{-- Grafik --}}
     <div class="mt-5 grid gap-5 xl:grid-cols-2">
         <section class="kartu min-w-0" aria-labelledby="judul-harian">

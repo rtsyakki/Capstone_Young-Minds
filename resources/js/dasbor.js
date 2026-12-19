@@ -1,4 +1,6 @@
 import {
+    BarController,
+    BarElement,
     CategoryScale,
     Chart,
     Filler,
@@ -9,7 +11,7 @@ import {
     Tooltip,
 } from 'chart.js';
 
-Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Filler);
+Chart.register(BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Filler);
 
 // Warna mengikuti cabang, bukan urutan: Sukapura selalu biru, Sukabirus
 // selalu jingga, juga saat koordinator hanya melihat satu cabang.
@@ -19,6 +21,7 @@ const TINTA_2 = '#56608a';
 const GARIS = '#ebeff6';
 const ESTIMASI = '#8891b3';
 const KRITIS = '#b83232';
+const NILA = '#293991';
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -300,3 +303,35 @@ const gambarKonsumsi = () => {
 pilihCabang.addEventListener('change', gambarKonsumsi);
 pilihBahan.addEventListener('change', gambarKonsumsi);
 gambarKonsumsi();
+
+/* ---------- Pelanggan baru (hanya pemilik) ---------- */
+
+const kanvasPelanggan = document.getElementById('grafik-pelanggan-baru');
+const pelangganBaru = data.pelangganBaru;
+
+if (kanvasPelanggan && pelangganBaru) {
+    new Chart(kanvasPelanggan, {
+        type: 'bar',
+        data: {
+            labels: pelangganBaru.tanggal.map(tanggal),
+            datasets: [
+                {
+                    label: 'Pelanggan baru',
+                    data: pelangganBaru.jumlah,
+                    backgroundColor: NILA,
+                    borderRadius: 4,
+                    maxBarThickness: 18,
+                },
+            ],
+        },
+        options: (() => {
+            const opsi = dasarOpsi();
+            opsi.scales.y.ticks.precision = 0;
+            opsi.plugins.tooltip.callbacks = {
+                title: (butir) => `${namaHari(pelangganBaru.tanggal[butir[0].dataIndex])}, ${butir[0].label}`,
+                label: (butir) => ` ${angka(butir.parsed.y, 0)} pelanggan baru`,
+            };
+            return opsi;
+        })(),
+    });
+}
